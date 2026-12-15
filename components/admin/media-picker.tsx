@@ -14,6 +14,7 @@ type MediaPickerAsset = {
 
 type MediaPickerProps = {
   name: string;
+  label: string;
   defaultAsset?: MediaPickerAsset | null;
   defaultValue?: string | null;
   allowedKinds?: string[];
@@ -22,6 +23,7 @@ type MediaPickerProps = {
 
 export function MediaPicker({
   name,
+  label,
   defaultAsset = null,
   defaultValue = "",
   allowedKinds,
@@ -88,6 +90,7 @@ export function MediaPicker({
       <button
         type="button"
         className="admin-media-picker__trigger"
+        aria-label={`${label}: ${selectedAsset ? selectedAsset.title || selectedAsset.fileName : emptyLabel}`}
         aria-expanded={isOpen}
         aria-controls={inputId}
         onClick={() => setIsOpen((current) => !current)}
@@ -136,6 +139,7 @@ export function MediaPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar por nombre"
+              aria-label="Buscar imágenes por nombre"
               className="admin-media-picker__search"
             />
             <span className="admin-media-picker__count">

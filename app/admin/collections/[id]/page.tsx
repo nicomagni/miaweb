@@ -5,11 +5,8 @@ import { MediaPicker } from "@/components/admin/media-picker";
 import { requireAdmin } from "@/lib/auth/admin";
 import { getDb } from "@/lib/db/client";
 import { getStoragePublicUrl } from "@/lib/media/url";
-import {
-  createCollectionItemAction,
-  deleteCollectionItemAction,
-  updateCollectionAction,
-} from "../actions";
+import { deleteCollectionItemAction, updateCollectionAction } from "../actions";
+import { CollectionItemForm } from "./collection-item-form";
 
 export default async function CollectionDetailPage({
   params,
@@ -36,9 +33,16 @@ export default async function CollectionDetailPage({
     .from(collectionItems)
     .where(eq(collectionItems.collectionId, collection.id))
     .orderBy(asc(collectionItems.sortOrder), asc(collectionItems.name));
-  const selectedAssetIds = [collection.coverImageAssetId, collection.colorCardAssetId].filter(
-    (assetId): assetId is string => Boolean(assetId),
-  );
+  const nextOrder = Math.min((items.at(-1)?.sortOrder ?? -1) + 1, 2147483647);
+  const selectedAssetIds = [
+    ...new Set(
+      [
+        collection.coverImageAssetId,
+        collection.colorCardAssetId,
+        ...items.map((item) => item.imageAssetId),
+      ].filter((assetId): assetId is string => Boolean(assetId)),
+    ),
+  ];
   const assetOptions = selectedAssetIds.length
     ? await db
         .select({
@@ -127,9 +131,10 @@ export default async function CollectionDetailPage({
               defaultValue={collection.longDescription ?? ""}
             />
           </label>
-          <label className="admin-field">
+          <div className="admin-field">
             <span>Asset portada</span>
             <MediaPicker
+              label="Asset portada"
               name="coverImageAssetId"
               defaultAsset={coverAsset}
               defaultValue={collection.coverImageAssetId}
@@ -138,10 +143,11 @@ export default async function CollectionDetailPage({
             <Link href="/admin/media" className="admin-link-inline">
               Abrir media library
             </Link>
-          </label>
-          <label className="admin-field">
+          </div>
+          <div className="admin-field">
             <span>Asset carta de colores</span>
             <MediaPicker
+              label="Asset carta de colores"
               name="colorCardAssetId"
               defaultAsset={colorCardAsset}
               defaultValue={collection.colorCardAssetId}
@@ -150,7 +156,7 @@ export default async function CollectionDetailPage({
             <Link href="/admin/media" className="admin-link-inline">
               Abrir media library
             </Link>
-          </label>
+          </div>
           <label className="admin-field">
             <span>Fallback portada legacy</span>
             <input name="coverImagePath" defaultValue={collection.coverImagePath ?? ""} />
@@ -178,82 +184,35 @@ export default async function CollectionDetailPage({
         </form>
       </section>
       <section className="admin-card">
-        <p className="admin-eyebrow">Nuevo ítem/color</p>
-        <form action={createCollectionItemAction} className="admin-form admin-form--two-col">
-          <input type="hidden" name="collectionId" value={collection.id} />
-          <label className="admin-field">
-            <span>Nombre</span>
-            <input name="name" />
-          </label>
-          <label className="admin-field">
-            <span>Color visible</span>
-            <input name="colorName" />
-          </label>
-          <label className="admin-field">
-            <span>SKU</span>
-            <input name="sku" />
-          </label>
-          <label className="admin-field">
-            <span>HEX</span>
-            <input name="colorHex" placeholder="#d4d4d4" />
-          </label>
-          <label className="admin-field admin-field--full">
-            <span>Asset imagen</span>
-            <MediaPicker name="imageAssetId" allowedKinds={["general", "collection-item"]} />
-            <Link href="/admin/media" className="admin-link-inline">
-              Abrir media library
-            </Link>
-          </label>
-          <label className="admin-field admin-field--full">
-            <span>Fallback imagen legacy</span>
-            <input name="imagePath" placeholder="/images/hilados/..." />
-          </label>
-          <label className="admin-field">
-            <span>Orden</span>
-            <input name="sortOrder" type="number" defaultValue={0} />
-          </label>
-          <label className="admin-field admin-field--checkbox">
-            <input name="isActive" type="checkbox" defaultChecked />
-            <span>Activo</span>
-          </label>
-          <button className="admin-submit-button" type="submit">
-            Agregar ítem
-          </button>
-        </form>
+        <h2>Nuevo color</h2>
+        <CollectionItemForm key={items.length} collectionId={collection.id} nextOrder={nextOrder} />
       </section>
       <section className="admin-card">
-        <p className="admin-eyebrow">Ítems actuales</p>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Color</th>
-                <th>Orden</th>
-                <th>Activo</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.name}</td>
-                  <td>{item.colorName || item.colorHex || "-"}</td>
-                  <td>{item.sortOrder}</td>
-                  <td>{item.isActive ? "sí" : "no"}</td>
-                  <td>
-                    <form action={deleteCollectionItemAction}>
-                      <input type="hidden" name="id" value={item.id} />
-                      <input type="hidden" name="collectionId" value={collection.id} />
-                      <button className="admin-link-inline admin-link-inline--danger" type="submit">
-                        Eliminar
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <h2>Colores actuales</h2>
+        {items.length === 0 && <p className="admin-muted">Todavía no hay colores cargados.</p>}
+        <div className="admin-stack">
+          {items.map((item) => (
+            <details key={item.id} className="admin-color-editor">
+              <summary>
+                <strong>{item.name}</strong>
+                {" · "}Orden {item.sortOrder}
+                {!item.isActive && " · Inactivo"}
+              </summary>
+              <CollectionItemForm
+                key={item.updatedAt.toISOString()}
+                collectionId={collection.id}
+                item={item}
+                imageAsset={assetMap.get(item.imageAssetId ?? "")}
+              />
+              <form action={deleteCollectionItemAction}>
+                <input type="hidden" name="id" value={item.id} />
+                <input type="hidden" name="collectionId" value={collection.id} />
+                <button className="admin-link-inline admin-link-inline--danger" type="submit">
+                  Eliminar color
+                </button>
+              </form>
+            </details>
+          ))}
         </div>
       </section>
     </div>

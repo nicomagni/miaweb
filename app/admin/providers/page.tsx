@@ -63,13 +63,17 @@ export default async function ProvidersPage({
             <span>Contacto</span>
             <input name="contactName" />
           </label>
-          <label className="admin-field">
+          <div className="admin-field">
             <span>Asset imagen</span>
-            <MediaPicker name="imageAssetId" allowedKinds={["general", "provider-image"]} />
+            <MediaPicker
+              label="Asset imagen"
+              name="imageAssetId"
+              allowedKinds={["general", "provider-image"]}
+            />
             <Link href="/admin/media" className="admin-link-inline">
               Abrir media library
             </Link>
-          </label>
+          </div>
           <label className="admin-field">
             <span>Email</span>
             <input name="email" />

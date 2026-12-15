@@ -64,9 +64,10 @@ export default async function ProviderDetailPage({ params }: { params: Promise<{
           <span>Contacto</span>
           <input name="contactName" defaultValue={provider.contactName ?? ""} />
         </label>
-        <label className="admin-field">
+        <div className="admin-field">
           <span>Asset imagen</span>
           <MediaPicker
+            label="Asset imagen"
             name="imageAssetId"
             defaultAsset={selectedImageAsset}
             defaultValue={provider.imageAssetId}
@@ -75,7 +76,7 @@ export default async function ProviderDetailPage({ params }: { params: Promise<{
           <Link href="/admin/media" className="admin-link-inline">
             Abrir media library
           </Link>
-        </label>
+        </div>
         <label className="admin-field">
           <span>Email</span>
           <input name="email" defaultValue={provider.email ?? ""} />

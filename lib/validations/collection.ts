@@ -20,7 +20,11 @@ export const collectionItemSchema = z.object({
   imageAssetId: z.string().trim().uuid().or(z.literal("")).optional().default(""),
   imagePath: z.string().trim().optional().default(""),
   colorName: z.string().trim().optional().default(""),
-  colorHex: z.string().trim().optional().default(""),
-  sortOrder: z.coerce.number().int().default(0),
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^(?:#(?:[\da-f]{3}|[\da-f]{6}))?$/i)
+    .default(""),
+  sortOrder: z.coerce.number().int().min(-2147483648).max(2147483647).optional(),
   isActive: z.boolean().default(true),
 });

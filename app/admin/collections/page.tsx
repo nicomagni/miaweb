@@ -56,17 +56,22 @@ export default async function CollectionsPage({
             <span>Descripción</span>
             <textarea name="longDescription" rows={4} />
           </label>
-          <label className="admin-field">
+          <div className="admin-field">
             <span>Asset portada</span>
-            <MediaPicker name="coverImageAssetId" allowedKinds={["general", "collection-cover"]} />
-          </label>
-          <label className="admin-field">
+            <MediaPicker
+              label="Asset portada"
+              name="coverImageAssetId"
+              allowedKinds={["general", "collection-cover"]}
+            />
+          </div>
+          <div className="admin-field">
             <span>Asset carta de colores</span>
             <MediaPicker
+              label="Asset carta de colores"
               name="colorCardAssetId"
               allowedKinds={["general", "collection-color-card"]}
             />
-          </label>
+          </div>
           <label className="admin-field">
             <span>Fallback portada legacy</span>
             <input name="coverImagePath" placeholder="/images/..." />

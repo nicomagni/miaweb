@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { collectionItems, collections } from "@/db/schema";
@@ -95,9 +95,8 @@ export async function updateCollectionAction(formData: FormData) {
   revalidatePath("/");
 }
 
-export async function createCollectionItemAction(formData: FormData) {
-  await requireAdmin({ roles: ["superadmin", "editor", "sales"] });
-  const collectionId = String(formData.get("collectionId") ?? "");
+function parseCollectionItem(formData: FormData) {
+  const order = String(formData.get("sortOrder") ?? "").trim();
   const parsed = collectionItemSchema.parse({
     name: String(formData.get("name") ?? ""),
     sku: String(formData.get("sku") ?? ""),
@@ -105,21 +104,55 @@ export async function createCollectionItemAction(formData: FormData) {
     imagePath: String(formData.get("imagePath") ?? ""),
     colorName: String(formData.get("colorName") ?? ""),
     colorHex: String(formData.get("colorHex") ?? ""),
-    sortOrder: String(formData.get("sortOrder") ?? "0"),
+    sortOrder: order === "" ? undefined : order,
     isActive: formData.get("isActive") === "on",
   });
 
-  await getDb().insert(collectionItems).values({
-    collectionId,
-    name: parsed.name,
+  return {
+    ...parsed,
     sku: parsed.sku || null,
     imageAssetId: parsed.imageAssetId || null,
     imagePath: parsed.imagePath || null,
     colorName: parsed.colorName || null,
     colorHex: parsed.colorHex || null,
-    sortOrder: parsed.sortOrder,
-    isActive: parsed.isActive,
+  };
+}
+
+export async function createCollectionItemAction(formData: FormData) {
+  await requireAdmin({ roles: ["superadmin", "editor", "sales"] });
+  const collectionId = String(formData.get("collectionId") ?? "");
+  const item = parseCollectionItem(formData);
+
+  await getDb().transaction(async (tx) => {
+    // Serialize inserts for the same collection so they get distinct default positions.
+    await tx
+      .select({ id: collections.id })
+      .from(collections)
+      .where(eq(collections.id, collectionId))
+      .for("no key update");
+
+    const [order] = await tx
+      .select({ highest: max(collectionItems.sortOrder) })
+      .from(collectionItems)
+      .where(eq(collectionItems.collectionId, collectionId));
+    const sortOrder = item.sortOrder ?? Math.min((order.highest ?? -1) + 1, 2147483647);
+    await tx.insert(collectionItems).values({ ...item, collectionId, sortOrder });
   });
+
+  revalidatePath(`/admin/collections/${collectionId}`);
+  revalidatePath("/");
+}
+
+export async function updateCollectionItemAction(formData: FormData) {
+  await requireAdmin({ roles: ["superadmin", "editor", "sales"] });
+  const id = String(formData.get("id") ?? "");
+  const collectionId = String(formData.get("collectionId") ?? "");
+  const item = parseCollectionItem(formData);
+
+  await getDb()
+    .update(collectionItems)
+    .set({ ...item, updatedAt: new Date() })
+    .where(and(eq(collectionItems.id, id), eq(collectionItems.collectionId, collectionId)));
 
   revalidatePath(`/admin/collections/${collectionId}`);
   revalidatePath("/");
