@@ -23,27 +23,34 @@ export async function getPublishedCollectionsForPublic(): Promise<PublicCollecti
     .where(eq(collections.status, "published"))
     .orderBy(asc(collections.sortOrder), asc(collections.name));
 
-  const results: PublicCollection[] = [];
+  if (!publishedCollections.length) return [];
+
+  const items = await db
+    .select()
+    .from(collectionItems)
+    .where(
+      and(
+        inArray(
+          collectionItems.collectionId,
+          publishedCollections.map((collection) => collection.id),
+        ),
+        eq(collectionItems.isActive, true),
+      ),
+    )
+    .orderBy(asc(collectionItems.sortOrder), asc(collectionItems.name));
+
+  const itemsByCollection = new Map<string, typeof items>();
   const assetIds = new Set<string>();
-
-  for (const collection of publishedCollections) {
-    if (collection.coverImageAssetId) assetIds.add(collection.coverImageAssetId);
-    if (collection.colorCardAssetId) assetIds.add(collection.colorCardAssetId);
+  for (const item of items) {
+    const group = itemsByCollection.get(item.collectionId);
+    if (group) group.push(item);
+    else itemsByCollection.set(item.collectionId, [item]);
+    if (item.imageAssetId) assetIds.add(item.imageAssetId);
   }
-
-  const allItems = [];
   for (const collection of publishedCollections) {
-    const items = await db
-      .select()
-      .from(collectionItems)
-      .where(
-        and(eq(collectionItems.collectionId, collection.id), eq(collectionItems.isActive, true)),
-      )
-      .orderBy(asc(collectionItems.sortOrder), asc(collectionItems.name));
-    items.forEach((item) => {
-      if (item.imageAssetId) assetIds.add(item.imageAssetId);
-    });
-    allItems.push({ collectionId: collection.id, items });
+    if (collection.colorCardAssetId && itemsByCollection.has(collection.id)) {
+      assetIds.add(collection.colorCardAssetId);
+    }
   }
 
   const assets = assetIds.size
@@ -58,9 +65,10 @@ export async function getPublishedCollectionsForPublic(): Promise<PublicCollecti
     : [];
   const assetMap = new Map(assets.map((asset) => [asset.id, asset]));
 
+  const results: PublicCollection[] = [];
   for (const collection of publishedCollections) {
-    const items = allItems.find((entry) => entry.collectionId === collection.id)?.items ?? [];
-    if (!items.length) continue;
+    const items = itemsByCollection.get(collection.id);
+    if (!items) continue;
 
     results.push({
       id: collection.slug,

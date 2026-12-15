@@ -1,69 +1,62 @@
 (function () {
-  function loadHeroVideo() {
+  function scheduleHeroVideo() {
     var video = document.querySelector(".hero__video");
-    if (!video || video.dataset.loaded === "true") return;
+    if (!video || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (navigator.connection && navigator.connection.saveData) return;
     var source = video.querySelector("source[data-src]");
     if (!source) return;
-    source.src = source.dataset.src;
-    video.dataset.loaded = "true";
-    video.load();
-    var playPromise = video.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(function () {});
+
+    function loadHeroVideo() {
+      if (video.dataset.loaded === "true") return;
+      source.src = source.dataset.src;
+      video.dataset.loaded = "true";
+      video.load();
+      video.play()?.catch(function () {});
+    }
+
+    function loadWhenIdle() {
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(loadHeroVideo, { timeout: 2500 });
+      } else {
+        window.setTimeout(loadHeroVideo, 1800);
+      }
+    }
+
+    if ("IntersectionObserver" in window) {
+      var observer = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect();
+        loadWhenIdle();
+      });
+      observer.observe(video);
+    } else {
+      loadWhenIdle();
     }
   }
 
-  window.addEventListener("load", function () {
-    if ("requestIdleCallback" in window) {
-      window.requestIdleCallback(loadHeroVideo, { timeout: 2500 });
-      return;
-    }
-    window.setTimeout(loadHeroVideo, 1800);
-  });
+  if (document.readyState === "complete") {
+    scheduleHeroVideo();
+  } else {
+    window.addEventListener("load", scheduleHeroVideo, { once: true });
+  }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    var colecTabs = document.getElementById("colecTabs");
-    var colecImg = document.getElementById("colecImg");
-    var colecWrap = document.getElementById("colecImgWrap");
+  (function () {
+    var image = document.getElementById("colecImg");
+    var viewer = document.getElementById("colecImgWrap");
+    if (!image || !viewer) return;
 
-    function showSkeleton() {
-      if (colecWrap) colecWrap.classList.add("is-loading");
-    }
-    function hideSkeleton() {
-      if (colecWrap) colecWrap.classList.remove("is-loading");
+    function syncSkeleton() {
+      viewer.classList.toggle("is-loading", Boolean(image.getAttribute("src")) && !image.complete);
     }
 
-    // Mostrar skeleton al arrancar (src vacío)
-    showSkeleton();
-
-    if (colecImg) {
-      // Ocultar skeleton cuando la imagen carga
-      colecImg.addEventListener("load", hideSkeleton);
-      colecImg.addEventListener("error", hideSkeleton);
-
-      // Observar cambios de src (tab click → JS interno cambia src)
-      new MutationObserver(function (mutations) {
-        mutations.forEach(function (m) {
-          if (m.attributeName === "src") showSkeleton();
-        });
-      }).observe(colecImg, {
-        attributes: true,
-        attributeFilter: ["src"],
-      });
-    }
-
-    // Mostrar skeleton al hacer click en tab (antes de que el JS interno actúe)
-    if (colecTabs) {
-      colecTabs.addEventListener(
-        "click",
-        function (e) {
-          var btn = e.target.closest(".colec__tab");
-          if (btn && !btn.classList.contains("is-active")) showSkeleton();
-        },
-        true,
-      );
-    }
-  });
+    image.addEventListener("load", syncSkeleton);
+    image.addEventListener("error", syncSkeleton);
+    new MutationObserver(syncSkeleton).observe(image, {
+      attributes: true,
+      attributeFilter: ["src"],
+    });
+    syncSkeleton();
+  })();
 
   // Galería: entrada escalonada
   (function () {

@@ -16,9 +16,14 @@
 
       });
       f(e);
-      (function(){
-        var o=document.createElement("link");
-        o.rel="stylesheet",o.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",document.head.appendChild(o);
+      const section = document.getElementById("distribuidores");
+      if (!section || !document.getElementById("map")) return;
+      let mapRequested = false;
+      function loadDistributorMap() {
+        if (mapRequested) return;
+        mapRequested = true;
+        var stylesheet=document.createElement("link");
+        stylesheet.rel="stylesheet",stylesheet.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css",document.head.appendChild(stylesheet);
         var O=document.createElement("script");
         O.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",O.onload=function(){
           !function(){
@@ -46,12 +51,26 @@
               }
               </a>`:""}${e.web?`<a href="${e.web}" target="_blank" rel="noopener" style="display:block;margin:4px 0;color:var(--red);text-decoration:none;font-size:13px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg> Sitio web</a>`:""}<a class="map-popup__maps" href="https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lng}" target="_blank" rel="noopener"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>Cómo llegar</a></div>`);
               c._dId=e.id,c.on("click",()=>U(e.id)),a.push(c)
-            })
+            });
+            if (v?.value || B?.value || o) V();
+            if (A !== null) U(A);
           }
           ()
         },document.head.appendChild(O)
-      })();
+      }
 
+      if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) {
+            observer.disconnect();
+            loadDistributorMap();
+          }
+        }, { rootMargin: "350px" });
+        observer.observe(section);
+        section.addEventListener("focusin", loadDistributorMap, { once: true });
+      } else {
+        loadDistributorMap();
+      }
     }
     Array.isArray(window.__MIA_PROVIDERS__)?bootstrapLocales(window.__MIA_PROVIDERS__):console.warn("Mia Hilados: no se recibieron proveedores desde la app.");
 
@@ -63,9 +82,11 @@
   }
   let n,a=[],A=null,o=null,O=0,m=!1;
   function initLegacyHome(){
-    setTimeout(()=>{
-      i("#preloader").classList.add("is-hidden"),document.body.classList.remove("no-scroll"),setTimeout(()=>{
-        i(".hero").classList.add("is-loaded"),E(),function(){
+    i("#preloader")?.classList.add("is-hidden");
+    document.body.classList.remove("no-scroll");
+    i(".hero")?.classList.add("is-loaded");
+    E();
+    !function(){
           var e="images/hilados/",i=[{
             id:"oxford",nombre:"Oxford",badge:"40% Lana · 60% Acrílico",desc:"Semi grueso · Agujas 5–6 · 200g",colores:[{
               n:"CRUDO",c:"#f2e6d0",img:e+"oxford/m001 crudo.webp"
@@ -1485,12 +1506,9 @@
 
             }),a.appendChild(c)
           }),p(i[0],0)
-        }
-        ()
-      },200)
-    },600)
+    }();
   }
-  "complete"===document.readyState?initLegacyHome():window.addEventListener("load",initLegacyHome),c("[data-magnetic]").forEach(e=>{
+  initLegacyHome(),c("[data-magnetic]").forEach(e=>{
     e.addEventListener("mousemove",i=>{
       const c=e.getBoundingClientRect(),n=i.clientX-c.left-c.width/2,a=i.clientY-c.top-c.height/2;
       e.style.transform=`translate(${.15*n}px,${.15*a}px)`
